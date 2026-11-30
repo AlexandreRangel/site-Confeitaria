@@ -102,7 +102,7 @@
     "id": "p-caixa-brownie-personalizado",
     "slug": "caixa-brownie-personalizado",
     "name": "Caixa brownie personalizado",
-    "description": "",
+    "description": "Brownies personalizados, em caixa de acetato de 6x6cm\nAnexe em seu pedido a imagem da logo para impressão comestível",
     "categoryId": "personalizado-para-empresas",
     "categoryIds": [
       "personalizado-para-empresas"
@@ -116,6 +116,8 @@
     ],
     "featured": false,
     "active": true,
+    "aceitaImagemPersonalizacao": true,
+    "minQty": 10,
     "tags": []
   },
   {
