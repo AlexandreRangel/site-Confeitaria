@@ -1280,21 +1280,25 @@ async function runEngine(browserType, engine) {
     await page.goto(BASE + "/corporate/", { waitUntil: "domcontentloaded" });
     await page.waitForSelector('[data-action="add-product"]');
     const countBefore = ((await page.locator('[data-bind="cart-count"]').first().textContent()) || "").trim();
+    // Pausa sem datas: o site e o carrinho seguem abertos; só o calendário fica sem datas, com aviso no campo.
     await page.locator('[data-action="add-product"]').first().click();
-    await page.waitForSelector("#pausa-encomendas:not([hidden])", { timeout: 5000 });
-    record(engine, "pause modal on Comprar", await page.locator("#pausa-encomendas").isVisible());
-    record(engine, "pause does not add to cart", ((await page.locator('[data-bind="cart-count"]').first().textContent()) || "").trim() === countBefore);
-    await page.screenshot({ path: "tests/screenshots/pausa-modal-390.png", fullPage: false });
-    await safeShot(page, "/opt/cursor/artifacts/pausa-modal-390.png");
-    await page.keyboard.press("Escape");
+    await page.waitForSelector("#encomendas:not([hidden])", { timeout: 5000 });
+    record(engine, "pause keeps Comprar working (cart opens)", await page.locator("#encomendas").isVisible());
+    record(engine, "pause shows no blocking modal", !(await page.locator("#pausa-encomendas").isVisible().catch(() => false)));
+    record(engine, "pause still adds to cart", ((await page.locator('[data-bind="cart-count"]').first().textContent()) || "").trim() !== countBefore);
+    const pauseHint = ((await page.locator('[data-bind="checkout-date-min"]').textContent()) || "").trim();
+    record(engine, "pause warns in the date field", /não há datas disponíveis/.test(pauseHint) && /Voltamos em breve!/.test(pauseHint), pauseHint);
+    const pauseDays = await page.locator(".cal-encomenda__dia").evaluateAll(function all(nodes) {
+      return { total: nodes.length, off: nodes.filter((n) => n.getAttribute("aria-disabled") === "true").length };
+    });
+    record(engine, "pause disables every calendar day", pauseDays.total > 0 && pauseDays.total === pauseDays.off, JSON.stringify(pauseDays));
+    record(engine, "pause keeps checkout submit enabled", await page.locator('[data-bind="checkout-submit"]').isEnabled());
+    await page.locator('#encomendas [data-action="close-cart"]').first().click();
     await page.waitForTimeout(200);
-    record(engine, "Escape closes pause modal", await page.locator("#pausa-encomendas").isHidden());
     await page.locator(".cart-button").first().click();
-    await page.waitForSelector("#pausa-encomendas:not([hidden])");
-    record(engine, "pause modal on cart icon", await page.locator("#pausa-encomendas").isVisible());
-    record(engine, "pause aria-modal", (await page.locator("#pausa-encomendas").getAttribute("aria-modal")) === "true");
-    await page.locator('[data-action="close-pausa"]').click();
-    record(engine, "close pause button", await page.locator("#pausa-encomendas").isHidden());
+    await page.waitForSelector("#encomendas:not([hidden])", { timeout: 5000 });
+    record(engine, "pause keeps cart icon working", await page.locator("#encomendas").isVisible());
+    await page.locator('#encomendas [data-action="close-cart"]').first().click();
 
     await page.unroute("**/data/pausa.json");
     await page.goto(BASE + "/encomendas/", { waitUntil: "domcontentloaded" });

@@ -212,6 +212,7 @@
       periodos: [],
       fimDeSemana: base.fimDeSemana,
       planilhaCsv: base.planilhaCsv,
+      datasBloqueadas: base.datasBloqueadas,
     };
     (rows || []).forEach(function apply(row) {
       if (!row || !row.ativo) {
@@ -266,24 +267,11 @@
     return { active: false, source: "", message: "" };
   };
 
-  /* Dia civil (AAAA-MM-DD) cai numa pausa datada ou num domingo pausado (campo fimDeSemana = pausa aos domingos)?
-     Pausa ligada sem datas (encomendas fechadas agora) não entra aqui: isso já bloqueia o carrinho. */
+  /* Dia civil (AAAA-MM-DD) fechado para entrega/retirada: data bloqueada, pausa ligada (sem datas = todos os dias;
+     até/entre datas = só esses dias), pausa programada ou domingo pausado (campo fimDeSemana = pausa aos domingos).
+     A pausa NÃO fecha o site nem o carrinho: só deixa essas datas indisponíveis no calendário do pedido. */
   Jana.isDesiredDateUnavailable = function isDesiredDateUnavailable(ymd, pausa) {
-    const raw = String(ymd || "").trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-      return false;
-    }
-    const cfg = Jana.pausaConfig(pausa);
-    if (cfg.ativo && (cfg.inicio || cfg.fim) && Jana.pausaInRange(raw, cfg.inicio, cfg.fim)) {
-      return true;
-    }
-    for (let i = 0; i < cfg.periodos.length; i++) {
-      const periodo = cfg.periodos[i];
-      if ((periodo.inicio || periodo.fim) && Jana.pausaInRange(raw, periodo.inicio, periodo.fim)) {
-        return true;
-      }
-    }
-    return !!Jana.desiredDateUnavailability(raw, pausa);
+    return !!Jana.desiredDateUnavailability(ymd, pausa);
   };
 
   Jana.formatDateExtensoBR = function formatDateExtensoBR(ymd) {
@@ -310,7 +298,7 @@
     if (blocked) {
       return { kind: "bloqueada", motivo: blocked.motivo || "", data: raw };
     }
-    if (cfg.ativo && (cfg.inicio || cfg.fim) && Jana.pausaInRange(raw, cfg.inicio, cfg.fim)) {
+    if (cfg.ativo && Jana.pausaInRange(raw, cfg.inicio, cfg.fim)) {
       return { kind: "pausa", motivo: cfg.mensagem || "", data: raw };
     }
     for (let i = 0; i < cfg.periodos.length; i++) {
@@ -346,16 +334,33 @@
     return "Essa data não está disponível." + next;
   };
 
+  /* Procura até o fim do calendário do pedido (18 meses): férias longas não escondem a próxima data livre. */
+  const DESIRED_DATE_HORIZON_DAYS = 550;
+
   Jana.firstAvailableDesiredDate = function firstAvailableDesiredDate(pausa, now, days) {
     const start = Jana.minLeadDateYmd(now, days);
     let ymd = start;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < DESIRED_DATE_HORIZON_DAYS; i++) {
       if (!Jana.isDesiredDateUnavailable(ymd, pausa)) {
         return ymd;
       }
       ymd = Jana.addDaysYmd(ymd, 1);
     }
     return start;
+  };
+
+  /* Nenhuma data livre no calendário (ex.: pausa ligada sem data de fim): o site segue aberto, só o campo de data avisa. */
+  Jana.noDesiredDateAvailable = function noDesiredDateAvailable(pausa, now, days) {
+    return Jana.isDesiredDateUnavailable(Jana.firstAvailableDesiredDate(pausa, now, days), pausa);
+  };
+
+  Jana.noDesiredDateMessage = function noDesiredDateMessage(pausa) {
+    const extra = Jana.pausaConfig(pausa).mensagem;
+    return (
+      "No momento não há datas disponíveis para entrega ou retirada." +
+      (extra ? " " + extra : "") +
+      " Você pode enviar a solicitação mesmo assim e combinar a data com a Jana pelo WhatsApp."
+    );
   };
 
   Jana.desiredDateHint = function desiredDateHint(minYmd) {
@@ -373,6 +378,9 @@
     const min = Jana.firstAvailableDesiredDate(pausa, now, days);
     if (!raw) {
       return { ok: true, empty: true, min: min };
+    }
+    if (Jana.isDesiredDateUnavailable(min, pausa)) {
+      return { ok: false, min: min, message: Jana.noDesiredDateMessage(pausa), none: true };
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || raw < min) {
       return { ok: false, min: min, message: Jana.desiredDateError(min) };

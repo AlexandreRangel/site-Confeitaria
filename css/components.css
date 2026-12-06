@@ -755,6 +755,13 @@ a.promo-card:focus-visible {
   font-weight: 400;
 }
 
+.checkout__hint--alerta {
+  font-size: 0.88rem;
+  color: var(--brown);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 .checkout__disclaimer,
 .checkout__privacy {
   font-size: 0.88rem;

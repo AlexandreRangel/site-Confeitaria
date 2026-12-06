@@ -1,6 +1,6 @@
 # Pausar encomendas no site
 
-Use isto quando a Jana não puder aceitar pedidos (muito trabalho, férias, fim de semana). O site continua no ar e dá para navegar. Só o carrinho e o botão **Comprar** ficam bloqueados, com um recado e o WhatsApp.
+Use isto quando a Jana não puder aceitar pedidos (muito trabalho, férias, fim de semana). O site inteiro continua funcionando (navegar, carrinho, **Comprar**, pagamento). A pausa só deixa as datas pausadas **indisponíveis no calendário de entrega/retirada** do pedido.
 
 Tudo começa desligado. Nada precisa ser preenchido até o dia em que vocês quiserem pausar.
 
@@ -22,7 +22,7 @@ Formato:
 }
 ```
 
-- **Pausa agora, sem data:** `"ativo": true`
+- **Pausa agora, sem data:** `"ativo": true` (todas as datas do calendário ficam indisponíveis e o campo de data avisa a cliente; ela ainda pode enviar a solicitação sem data para combinar pelo WhatsApp)
 - **Pausa até um dia:** `"ativo": true` e `"fim": "2026-01-05"` (o recado vira “até 05/01”)
 - **Pausa entre duas datas:** `"ativo": true`, `"inicio": "2026-12-20"` e `"fim": "2027-01-05"` (o recado vira “entre 20/12 e 05/01”). O último dia ainda conta.
 - **Texto extra (opcional):** `"mensagem": "Voltamos em breve!"`
@@ -34,9 +34,9 @@ Formato:
 ]
 ```
 
-O site liga sozinho no dia do início e desliga depois do fim (fuso de Brasília).
+Os dias da janela ficam indisponíveis no calendário (fuso de Brasília). Antes e durante as férias a cliente continua podendo pedir para datas depois do fim.
 
-- **Pausar todo sábado e domingo:** `"fimDeSemana": true`
+- **Pausar todo domingo:** `"fimDeSemana": true` (os domingos ficam indisponíveis no calendário)
 
 As datas são sempre `AAAA-MM-DD`. Depois de salvar no GitHub, aguarde a publicação do Pages (cerca de um minuto) e recarregue o site.
 
@@ -55,7 +55,7 @@ Se preferir ligar e desligar numa planilha:
 
    - `ativo` = **SIM** para valer, **NÃO** para ignorar.
    - Datas em `AAAA-MM-DD` (ou `20/12/2026`).
-   - Uma linha **SIM** sem datas = pausa imediata, sem prazo.
+   - Uma linha **SIM** sem datas = todas as datas indisponíveis, sem prazo.
 
 4. Publique a planilha como CSV:
    - Menu **Arquivo → Compartilhar → Publicar na web**
@@ -68,4 +68,4 @@ O site consulta a planilha de tempos em tempos. Se a planilha abrir, ela vale no
 
 ## O que a cliente vê
 
-Ao tocar no carrinho ou em **Comprar**, aparece um aviso e os botões **Falar no WhatsApp** e **Fechar**. Nada entra no carrinho enquanto a pausa estiver ligada.
+O site e o carrinho funcionam normalmente. No calendário da data desejada, os dias pausados, os domingos pausados, as datas bloqueadas e os dias antes da antecedência mínima (2 dias) aparecem acinzentados e não podem ser escolhidos. Se nenhuma data estiver livre, o campo de data mostra um aviso (com o recado extra, se houver).

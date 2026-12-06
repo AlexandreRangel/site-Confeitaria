@@ -969,6 +969,31 @@ if (typeof Jana.siteText !== "function") {
     wedNight
   );
   if (indefinite !== "2026-11-13") errors.push("indefinite pause must not shift delivery min, got " + indefinite);
+
+  // Pausa só fecha datas no calendário, nunca o site: hoje num domingo pausado ou nas férias o pedido segue possível.
+  const indefCfg = { ativo: true, inicio: "", fim: "", mensagem: "Voltamos logo", periodos: [], fimDeSemana: false };
+  if (!Jana.noDesiredDateAvailable(indefCfg, wedNight)) errors.push("indefinite pause must close every date");
+  if (!Jana.isDesiredDateUnavailable("2027-03-10", indefCfg)) errors.push("indefinite pause must close far dates too");
+  const indefCheck = Jana.validateDesiredDate("2026-11-20", indefCfg, wedNight);
+  if (indefCheck.ok || !/não há datas disponíveis/.test(indefCheck.message) || !/Voltamos logo/.test(indefCheck.message)) {
+    errors.push("indefinite pause must explain there is no date, got " + indefCheck.message);
+  }
+  if (!Jana.validateDesiredDate("", indefCfg, wedNight).ok) errors.push("indefinite pause keeps the date optional (site stays open)");
+  const sundayNow = new Date("2026-12-13T15:00:00-03:00");
+  const sundayCfg = { ativo: false, inicio: "", fim: "", periodos: [], fimDeSemana: true, datasBloqueadas: [] };
+  if (Jana.noDesiredDateAvailable(sundayCfg, sundayNow)) errors.push("Sunday today must still leave dates to choose");
+  if (Jana.firstAvailableDesiredDate(sundayCfg, sundayNow) !== "2026-12-15") errors.push("Sunday today: first date is Tuesday 15/12");
+  if (Jana.validateDesiredDate("2026-12-20", sundayCfg, sundayNow).ok) errors.push("closed Sunday must not be choosable");
+  if (!Jana.validateDesiredDate("2026-12-19", sundayCfg, sundayNow).ok) errors.push("Saturday must stay choosable with Sunday pause");
+  const feriasNow = new Date("2026-12-24T15:00:00-03:00");
+  const feriasCfg = { ativo: false, periodos: [{ inicio: "2026-12-20", fim: "2027-03-31", mensagem: "Férias" }], fimDeSemana: false };
+  if (Jana.firstAvailableDesiredDate(feriasCfg, feriasNow) !== "2027-04-01") {
+    errors.push("long vacation must find the first day after it, got " + Jana.firstAvailableDesiredDate(feriasCfg, feriasNow));
+  }
+  if (Jana.noDesiredDateAvailable(feriasCfg, feriasNow)) errors.push("during vacation there must still be dates after it");
+  if (Jana.validateDesiredDate("2027-01-10", feriasCfg, feriasNow).ok) errors.push("vacation date must not be choosable");
+  const merged = Jana.mergePausaFromCsv({ datasBloqueadas: [{ data: "2026-12-24", motivo: "Natal" }] }, []);
+  if (!merged.datasBloqueadas || merged.datasBloqueadas.length !== 1) errors.push("CSV overlay must keep datasBloqueadas");
 }
 
 

@@ -369,10 +369,12 @@ async function run(browser, viewport) {
   {
     const p = await publicPage(browser, viewport, "/");
     await p.click('[data-action="open-cart"] >> nth=0');
-    const modal = p.locator(".pausa-modal [data-bind=\"pausa-mensagem\"]");
-    await modal.waitFor({ timeout: 5000 }).catch(() => {});
-    const msg = await modal.innerText().catch(() => "");
-    record("site bloqueia encomenda com o aviso", /até/.test(msg), msg);
+    // a pausa não fecha o carrinho: só as datas até o fim da pausa ficam indisponíveis no calendário
+    await p.waitForSelector("#encomendas:not([hidden])", { timeout: 5000 }).catch(() => {});
+    const aberto = await p.locator("#encomendas").isVisible().catch(() => false);
+    const modalVisivel = await p.locator(".pausa-modal").isVisible().catch(() => false);
+    const min = (await p.locator('#checkout-form [name="data"]').getAttribute("min").catch(() => "")) || "";
+    record("pausa ligada: carrinho abre e datas pausadas ficam fechadas", aberto && !modalVisivel && min > plusDays(5), min);
     await p.context().close();
   }
   await page.check('input[name="pausa-modo"][value="aberto"]');

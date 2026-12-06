@@ -25,7 +25,6 @@
     carouselIgnoreClick: false,
     pagamento: { infinitepay: { enabled: false, handle: "" } },
     pausa: { ativo: false, inicio: "", fim: "", mensagem: "", periodos: [], fimDeSemana: false },
-    pausaEval: { active: false, message: "" },
     personalizacao: { ready: false, checked: false, checking: null, files: {} },
   };
 
@@ -169,8 +168,8 @@
       state.sobre = loaded[6] || {};
       state.pix = loaded[7] || { enabled: false, chave: "", nome: "", cidade: "" };
       state.pagamento = loaded[8] || { infinitepay: { enabled: false, handle: "" } };
+      /* Pausas e datas fechadas só valem no calendário do pedido: o site e o carrinho seguem abertos. */
       state.pausa = Jana.loadPausaConfig ? await Jana.loadPausaConfig(loaded[9] || {}) : loaded[9] || {};
-      state.pausaEval = Jana.evaluatePausa ? Jana.evaluatePausa(state.pausa) : { active: false, message: "" };
       state.faq = loaded[10] || [];
       renderFaq();
       if (Jana.setSearchCatalog) {
@@ -196,9 +195,6 @@
       renderInstagram();
       renderEntregaRegions();
       renderCart();
-      if (Jana.bindPausaEvents) {
-        Jana.bindPausaEvents();
-      }
       bindEvents();
       startCarousel();
       openFromHash();
@@ -1488,9 +1484,6 @@
   }
 
   function addProduct(slug, quantity) {
-    if (blockEncomenda()) {
-      return;
-    }
     const product = findProduct(slug) || (state.currentProduct && state.currentProduct.slug === slug ? state.currentProduct : null);
     if (!product) return;
     if (Jana.isCakeProduct(product) && !selectedFlavor()) {
@@ -1504,9 +1497,6 @@
 
   function openMoreInfo(product) {
     if (!product) {
-      return;
-    }
-    if (blockEncomenda()) {
       return;
     }
     const notes = Jana.qs('#checkout-form [name="observacoes"]');
@@ -1629,8 +1619,16 @@
         input.parentNode.appendChild(hint);
       }
     }
-    if (hint && Jana.desiredDateHint) {
+    const semData = !!(Jana.noDesiredDateAvailable && Jana.noDesiredDateAvailable(state.pausa));
+    if (hint && semData && Jana.noDesiredDateMessage) {
+      hint.textContent = Jana.noDesiredDateMessage(state.pausa);
+      hint.setAttribute("role", "status");
+    } else if (hint && Jana.desiredDateHint) {
       hint.textContent = Jana.desiredDateHint(min);
+      hint.removeAttribute("role");
+    }
+    if (hint) {
+      hint.classList.toggle("checkout__hint--alerta", semData);
     }
     if (Jana.mountDesiredDateCalendar) {
       Jana.mountDesiredDateCalendar(input, {
@@ -2159,24 +2157,6 @@
     }
   }
 
-  function encomendasPausadas() {
-    return !!(state.pausaEval && state.pausaEval.active);
-  }
-
-  function blockEncomenda(event) {
-    if (!encomendasPausadas()) {
-      return false;
-    }
-    if (event) {
-      event.preventDefault();
-    }
-    closeCart();
-    if (Jana.openPausaModal) {
-      Jana.openPausaModal(state.pausaEval, state.site, { onLock: setPageLocked });
-    }
-    return true;
-  }
-
 
   function analyticsItems(items) {
     if (!Jana.Analytics || typeof Jana.Analytics.itemFrom !== "function") {
@@ -2204,9 +2184,6 @@
   }
 
   function openCart() {
-    if (blockEncomenda()) {
-      return;
-    }
     ensurePersonalizacao().then(function maybe(ready) {
       if (ready) renderCart();
     });
@@ -2398,9 +2375,6 @@
 
   function checkout(event) {
     event.preventDefault();
-    if (blockEncomenda(event)) {
-      return;
-    }
     const form = event.target;
     const payload = readCheckoutForm(form);
     if (!payload.modalidade || (payload.modalidade !== "retirada" && payload.modalidade !== "entrega")) {
@@ -2634,13 +2608,6 @@
   }
 
   async function checkoutAsync(payload, submit) {
-    if (encomendasPausadas()) {
-      if (submit) {
-        submit.disabled = false;
-      }
-      blockEncomenda();
-      return;
-    }
     const resolved = Jana.resolveEntrega(state.site, payload.modalidade, payload.regiao);
     const totals = Jana.checkoutTotals(Jana.Cart.total(), resolved);
     const payOpts = {
@@ -2754,9 +2721,6 @@
       }
       if (action === "open-cart") {
         event.preventDefault();
-        if (blockEncomenda(event)) {
-          return;
-        }
         if (Jana.closeSearch) Jana.closeSearch();
         openCart();
       }
@@ -3098,9 +3062,6 @@
       return;
     }
     if (hash === "#encomendas" || isEncomendasPage()) {
-      if (blockEncomenda()) {
-        return;
-      }
       openCart();
     }
   }

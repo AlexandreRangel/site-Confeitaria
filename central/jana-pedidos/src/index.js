@@ -87,7 +87,8 @@ function desiredDateUnavailability(ymd, pausa) {
     ? cfg.datasBloqueadas.find((item) => item && (item.data || item.date) === ymd)
     : null;
   if (blocked) return { kind: "bloqueada", motivo: String(blocked.motivo || "").trim() };
-  if (cfg.ativo && (cfg.inicio || cfg.fim) && pausaInRange(ymd, cfg.inicio, cfg.fim)) {
+  // pausa ligada sem datas = todos os dias fechados; até/entre datas = só esses dias. Vale só para a data pedida.
+  if (cfg.ativo && pausaInRange(ymd, cfg.inicio, cfg.fim)) {
     return { kind: "pausa", motivo: String(cfg.mensagem || "").trim() };
   }
   const periodos = Array.isArray(cfg.periodos) ? cfg.periodos : [];
@@ -105,7 +106,7 @@ function desiredDateUnavailability(ymd, pausa) {
 
 function firstAvailableDesiredDate(pausa, now) {
   let ymd = minDesiredDate(now);
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 550; i++) {
     if (!desiredDateUnavailability(ymd, pausa)) return ymd;
     ymd = addDaysYmd(ymd, 1);
   }
@@ -113,7 +114,9 @@ function firstAvailableDesiredDate(pausa, now) {
 }
 
 function unavailableDateMessage(info, minYmd) {
-  const next = " A próxima data livre é " + formatDateLongBR(minYmd) + ".";
+  const next = minYmd
+    ? " A próxima data livre é " + formatDateLongBR(minYmd) + "."
+    : " No momento não há datas disponíveis; combine a data com a Jana pelo WhatsApp.";
   const motivo = info && info.motivo ? info.motivo : "";
   if (info && info.kind === "bloqueada") {
     return motivo ? "Esta data não está disponível (" + motivo + ")." + next : "Esta data não está disponível." + next;
@@ -154,7 +157,8 @@ async function assertCustomerDesiredDate(desired, env, now) {
     );
   }
   const pausa = env ? await loadPausa(env) : null;
-  const min = firstAvailableDesiredDate(pausa, now);
+  const first = firstAvailableDesiredDate(pausa, now);
+  const min = desiredDateUnavailability(first, pausa) ? "" : first;
   const unavail = desiredDateUnavailability(desired, pausa);
   if (unavail) throw new HttpError(400, unavailableDateMessage(unavail, min));
 }
