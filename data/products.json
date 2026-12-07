@@ -2035,6 +2035,11 @@
       "assets/products/alfajor-personalizado-logo-tag/03.webp",
       "assets/products/alfajor-personalizado-logo-tag/04.webp"
     ],
+    "imagesAlt": [
+      "Mini alfajor personalizado",
+      "Mini alfajor personalizado",
+      "Mini alfajor personalizado"
+    ],
     "featured": false,
     "active": true,
     "aceitaImagemPersonalizacao": true,
